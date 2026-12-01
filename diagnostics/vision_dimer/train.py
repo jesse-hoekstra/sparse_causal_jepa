@@ -139,9 +139,6 @@ def _sigreg_samples(states: Tensor) -> Tensor:
     return states.flatten(1, 2).transpose(0, 1)
 
 
-# --------------------------------------------------------------------------- data
-
-
 class FrozenCache:
     """Frozen online and EMA encodings of complete episodes (frozen stages only).
 
@@ -255,9 +252,6 @@ def replay_model(model: SCJEPA) -> SCJEPA:
     return replay
 
 
-# --------------------------------------------------------------------- initializers
-
-
 @torch.no_grad()
 def train_context_features(model: SCJEPA, states: Tensor, actions: Tensor) -> Tensor:
     """Penultimate code features ``(G, R, 128)`` of every TRAIN context (no labels)."""
@@ -292,9 +286,6 @@ def initialize_shared_output(model: SCJEPA, states: Tensor, actions: Tensor) -> 
     layer.weight.copy_(weight.to(layer.weight))
     layer.bias.copy_((original.mean(0) - weight @ mean).to(layer.bias))
     return {"shared_generalized_eigenvalues": [float(v) for v in values]}
-
-
-# --------------------------------------------------------------------- checkpoints
 
 
 def _save(path: Path, payload: dict[str, Any]) -> None:
@@ -355,9 +346,6 @@ def model_from_checkpoint(payload: dict[str, Any], *, phase: str = "dense") -> S
     if missing and not set(missing) <= allowed:
         raise ValueError(f"missing checkpoint tensors: {missing}")
     return model
-
-
-# --------------------------------------------------------------------------- train
 
 
 def train(config: StageConfig, *, resume: bool = False) -> dict[str, Any]:
@@ -636,9 +624,6 @@ def train(config: StageConfig, *, resume: bool = False) -> dict[str, Any]:
     return final
 
 
-# ------------------------------------------------------------------ select/project
-
-
 def select(runs: list[Path], output: Path, window: int = 5000) -> dict[str, Any]:
     """Pick the acquisition with the lowest mean logged TRAIN prediction over its last window."""
     scores: dict[str, float] = {}
@@ -730,8 +715,6 @@ def calibrate(source: Path, data_dir: Path, output: Path, device: str = "cuda") 
     output.write_text(json.dumps(record, indent=2) + "\n")
     return record
 
-
-# ------------------------------------------------------------------- fork/evaluate
 
 FORKABLE = frozenset({"output_dir", "steps", "wandb_group", "wandb_mode"})
 

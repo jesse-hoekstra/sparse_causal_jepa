@@ -1,15 +1,4 @@
-"""Paper-level summary of vision-dimer evaluations: per-run criteria, arm means, contrasts.
-
-Reads evaluation JSON files (``final.json`` of a run or ``train evaluate`` output),
-scored on validation during development and on test once at the end. Criteria are
-the user-approved Experiment-1-level thresholds, with the theorem-compatible
-(elementwise) state scores reported next to the Pearson/linear ones:
-
-- both arms: every state cubic R2 >= .99 and every parameter R2 >= .95;
-- full: Spearman MCC >= .98 and every monotone coordinatewise recovery >= .95
-  (Pearson MCC >= .98 reported separately);
-- baseline: kNN block purity >= .95 (linear purity reported) and Spearman MCC below
-  the paired full arm.
+"""Summarize state recovery, forecast quality and paired contrasts across vision runs.
 
 usage: python -m diagnostics.vision_dimer.summarize --run SEED:ARM:PATH ... --output OUT
        [--reference DATA_DIR --split validation|test]

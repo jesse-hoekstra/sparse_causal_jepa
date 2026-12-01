@@ -6,13 +6,8 @@ parameters, through two attached autoregressive steps. True parameters and
 physical states enter evaluation only. State SIGReg is weighted by .4; there is
 no parameter regularizer or consistency loss.
 
-The final protocol uses joint dense twelve-code training, sixteen frozen-state
-acquisition restarts selected by TRAIN loss, shared-covariance projection to six
-codes, and frozen-state forecast adaptation. Baseline and full share the adapted
-endpoint. The explicit ``bound_control`` and ``budget_control`` entry points declare
-the calibration factor and 300k sparse budget, preserving the original
-runner's configuration guards and authenticated ancestry. See README.md for the
-complete schedule and publication/REPRODUCING.md for commands.
+Baseline and full models share the dense endpoint after acquisition, projection
+and adaptation. See the package README for the complete training schedule.
 """
 
 import argparse
@@ -484,7 +479,7 @@ class TrainConfig:
 
     @property
     def model_initializer(self) -> Initializer:
-        """Fresh dense arms use the audited recipe; projected transfers load every weight."""
+        """Fresh dense arms use the shared initialization; projected transfers load every weight."""
         if self.condition != "dense" or self.adapt_from is not None:
             return "native"
         return "shared_feature" if self.initializer is None else self.initializer

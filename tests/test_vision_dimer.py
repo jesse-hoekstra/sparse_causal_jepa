@@ -68,9 +68,6 @@ def _same_tensors(first: dict[str, Any], second: dict[str, Any]) -> None:
             assert torch.equal(value, second[key]), key
 
 
-# ---------------------------------------------------------------------------- DGP and camera
-
-
 def test_reported_cohort_settings_are_the_defaults() -> None:
     record = json.loads(json.dumps(vdata.DataConfig().as_record()))
     assert record == REPORTED_COHORT
@@ -192,9 +189,6 @@ def test_rgb_camera_is_injective_when_beads_overlap_exactly() -> None:
         assert float(values[-1] / values[0]) > 0.05
 
 
-# ---------------------------------------------------------------------------------- data
-
-
 def test_inputs_are_label_free(tmp_path: Path) -> None:
     _small_cohort(tmp_path, train_groups=4, calibration_groups=4)
     manifest = json.loads((tmp_path / "manifest.json").read_text())
@@ -240,9 +234,6 @@ def test_windows_match_manual_slices(tmp_path: Path) -> None:
             assert torch.equal(batch["actions"][g, r], full["actions"][g, r, s : s + 11])
     first = inputs.batch(torch.arange(3))
     assert torch.equal(first["observations"], full["observations"][:, :, :12])
-
-
-# --------------------------------------------------------------------------------- model
 
 
 def _cached_model(phase: str = "full") -> SCJEPA:
@@ -338,9 +329,6 @@ def test_frozen_cache_file_round_trip(tmp_path: Path) -> None:
             fresh.batch("train", torch.arange(2), starts)[key],
             loaded.batch("train", torch.arange(2), starts)[key],
         )
-
-
-# ------------------------------------------------------------------------------ training
 
 
 def _joint(directory: Path, data: Path, steps: int, **overrides: int) -> vtrain.StageConfig:
@@ -499,9 +487,6 @@ def test_evaluate_checkpoint_scores_the_requested_split(tmp_path: Path) -> None:
     assert torch.allclose(pearson.diagonal(), torch.tensor(test["per_coordinate_correlation"]))
 
 
-# ---------------------------------------------------------------------------- evaluation
-
-
 def _validation_like(groups: int = 64, seed: int = 5) -> tuple[Tensor, Tensor]:
     generator = torch.Generator().manual_seed(seed)
     theta = dgp.sample_theta(groups, PHYSICS, generator)
@@ -626,9 +611,6 @@ def test_summary_contrasts_criteria_and_rotation_reference() -> None:
     assert abs(reference["within_block_pearson"]["mean"] - within) < 0.05
 
 
-# ----------------------------------------------------------------------- paper analyses
-
-
 def test_chart_transforms_are_orthogonal_and_rotate_each_bead() -> None:
     states, _ = _validation_like(groups=4)
     z = states.reshape(-1, dgp.STATE_DIM)
@@ -698,9 +680,6 @@ def test_curves_join_the_continuation_and_start_from_the_dense_initializer(
     assert rows[1]["nmse"] is None
 
 
-# ---------------------------------------------------------------------------- downstream
-
-
 def test_downstream_truth_reproduces_the_simulator_and_holds_stay_within_a_dimer() -> None:
     theta, states, actions = _trajectory(groups=16)
     contexts = downstream.truth_contexts(
@@ -739,3 +718,13 @@ def test_downstream_calibration_maps_follow_the_rank_direction() -> None:
         decreasing(torch.tensor([-2.0, 0.0, 2.0]).double()), torch.tensor([8.0, 0.0, -8.0]).double()
     )
     assert float(decreasing(torch.tensor([5.0]).double())) == -8.0  # constant extension
+
+
+def test_affine_pulse_readout_recovers_mixed_physical_coordinates() -> None:
+    generator = torch.Generator().manual_seed(4)
+    latent = torch.randn(40, 8, generator=generator, dtype=torch.float64)
+    weights = _orthogonal(8, 3)
+    physical = latent @ weights + 2.0
+    readout = downstream.affine_readout(latent, physical)
+    held_out = torch.randn(16, 8, generator=generator, dtype=torch.float64)
+    torch.testing.assert_close(readout(held_out), held_out @ weights + 2.0)

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Fixed acquisition pool for each of five frozen-state seeds; defaults to sixteen.
-# Run in detached tmux on the server. No sparse phase or test evaluation is launched.
 set -euo pipefail
 if [ "$#" -ne 7 ]; then
   echo "usage: $0 TAG STATE_BATCH HOST0 HOST1 HOST2 HOST3 HOST4" >&2
@@ -25,7 +24,7 @@ if [[ ! "$POOL_ATTEMPTS" =~ ^(8|16)$ ]] || \
   exit 2
 fi
 REPO_ROOT=${REPO_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
-NODE_PREFIX=${NODE_PREFIX:-omi-rapid-}  # worker hostnames are $NODE_PREFIX<host>
+NODE_PREFIX=${NODE_PREFIX:-}
 CODE_DIR=${CODE_DIR:-$REPO_ROOT}
 PYTHON=$REPO_ROOT/.venv/bin/python
 BATCH=$REPO_ROOT/outputs/diagnostics/masked-mlp-restarts-$TAG
@@ -88,7 +87,7 @@ stop_active_group() {
       other_job=$BATCH/attempt-$other_attempt-s$other
       if [ -f "$other_job/session.txt" ]; then
         on_host "${HOSTS[$other]}" \
-          "tmux kill-session -t '$(cat "$other_job/session.txt")'" || true
+          "$(printf 'tmux kill-session -t %q' "$(cat "$other_job/session.txt")")" || true
       fi
     done
   done
@@ -113,7 +112,6 @@ for ((group_first=FIRST_ATTEMPT; group_first<POOL_ATTEMPTS; group_first+=CONCURR
       mkdir "$job"
       session=scj-acquire-$TAG-a$attempt-s$seed
       printf '%s\n' "$host" > "$job/host.txt"
-      printf '%s\n' "$session" > "$job/session.txt"
       {
         printf '#!/usr/bin/env bash\nset -uo pipefail\ncd %q\n' "$CODE_DIR"
         printf 'export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1\n'
@@ -122,12 +120,14 @@ for ((group_first=FIRST_ATTEMPT; group_first<POOL_ATTEMPTS; group_first+=CONCURR
           --condition dense --seed "$seed" --acquisition-seed "$((1000 + 100 * attempt + seed))" \
           --steps 100000 --states-from "$STATE_BATCH/states-s$seed/results" \
           --data-dir "$DATA" --output-dir "$job/results" --device cuda \
-          --wandb-mode online --wandb-project sparse_causal_jepa \
+          --wandb-mode "${WANDB_MODE:-disabled}" --wandb-project sparse_causal_jepa \
           --wandb-group "masked-mlp-restarts-$TAG"
         printf '> %q 2>&1\ncode=$?\nprintf "%%s\\n" "$code" > %q\nexit "$code"\n' \
           "$job/stdout-stderr.log" "$job/exit-code.txt"
       } > "$job/run.sh"
-      on_host "$host" "tmux new-session -d -s '$session' 'bash $job/run.sh'"
+      run_command=$(printf 'bash %q' "$job/run.sh")
+      on_host "$host" "$(printf 'tmux new-session -d -s %q %q' "$session" "$run_command")"
+      printf '%s\n' "$session" > "$job/session.txt"
     done
   done
   while true; do

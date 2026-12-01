@@ -28,7 +28,7 @@ root = Path(os.environ["BATCH_TEST_ROOT"])
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
 if name == "hostname":
-    print("omi-rapid-22")
+    print("gpu22")
 elif name == "nvidia-smi":
     print("0, 0")
 elif name == "sleep":
@@ -110,6 +110,7 @@ def test_parallel_extension_preserves_prior_attempts_and_stops_owned_jobs(
     environment = os.environ | {
         "PATH": f"{tools}:{os.environ['PATH']}",
         "REPO_ROOT": str(repository),
+        "NODE_PREFIX": "gpu",
         "CODE_DIR": str(ROOT),
         "DATA_DIR": str(tmp_path / "custom data"),
         "FIRST_ATTEMPT": "8",

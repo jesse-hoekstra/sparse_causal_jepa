@@ -1,33 +1,25 @@
-# Local scientific inputs, raw runs and private working records.
-/data/
-/outputs/
-/publication/
-/results/
-/tmp/
-/checkpoints/
-/logs/
-/sources/
-/docs/
-/raw/
-/ICML_review/
-/.scratch/
-/.agents/
-/wiki/
-/GLOSSARY.md
+# Track only the source, test, and script directories at the repository root.
+/*/
+!/src/
+!/diagnostics/
+!/scripts/
+!/tests/
+
+# Track package documentation and attribution.
+*.md
+!README.md
+!PROVENANCE.md
 /skills-lock.json
-/schema.md
-wandb/
-multirun/
-/slurm-*.out
+*.pdf
+*.tex
 *.ckpt
 *.pt
 *.pth
+*.safetensors
+wandb/
+multirun/
+slurm-*.out
 
-# Manuscripts and scientific documents stay private, including outside those folders.
-*.pdf
-*.tex
-
-# Python environments, packages and caches.
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -42,8 +34,6 @@ venv/
 .mypy_cache/
 .coverage
 htmlcov/
-
-# Editors and operating system metadata.
 .DS_Store
 .idea/
 .vscode/

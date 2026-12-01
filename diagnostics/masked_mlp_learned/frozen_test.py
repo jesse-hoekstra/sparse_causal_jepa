@@ -481,11 +481,12 @@ def summarize(protocol_path: Path) -> dict[str, Any]:
 
 
 def main() -> None:
-    """Declare or execute an explicitly authorized reserved-test confirmation."""
+    """Declare, evaluate, and summarize fixed test endpoints."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     declaration = commands.add_parser("declare")
     declaration.add_argument("--batch-dir", type=Path, required=True)
+    declaration.add_argument("--sparse-steps", type=int, default=300_000)
     declaration.add_argument("--data-dir", type=Path, required=True)
     declaration.add_argument("--output-dir", type=Path, required=True)
     evaluation = commands.add_parser("evaluate")
@@ -493,7 +494,7 @@ def main() -> None:
     evaluation.add_argument("--seed", type=int, required=True)
     evaluation.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     evaluation.add_argument(
-        "--wandb-mode", choices=("disabled", "offline", "online"), default="online"
+        "--wandb-mode", choices=("disabled", "offline", "online"), default="disabled"
     )
     evaluation.add_argument("--wandb-entity")
     collection = commands.add_parser("summarize")
@@ -504,7 +505,9 @@ def main() -> None:
     args = parser.parse_args()
     torch.set_num_threads(1)
     if args.command == "declare":
-        result = declare(args.batch_dir, args.data_dir, args.output_dir)
+        result = declare(
+            args.batch_dir, args.data_dir, args.output_dir, sparse_steps=args.sparse_steps
+        )
         print(f"Declared {len(result['runs'])} endpoints; test tensors remain unopened")
     elif args.command == "evaluate":
         evaluate_seed(

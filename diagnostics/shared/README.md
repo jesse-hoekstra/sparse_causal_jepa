@@ -1,8 +1,3 @@
-# Shared diagnostic utilities
+# Synthetic data and evaluation utilities
 
-Data generation, cache authentication, initialization, sampling and evaluation
-helpers used by the masked-MLP runners.
-
-`prepare.py` generates a fresh cache. Its `--help` describes the available options.
-Keep the source checkout fixed while jobs are running so checkpoint and cache
-identities remain valid.
+Generate the synthetic trajectories and observation cache with `python -m diagnostics.shared.prepare --output-dir PATH --rotation-scale 0.2`. The output contains separate training inputs and evaluation labels. The [synthetic training launcher](../masked_mlp_learned/README.md) runs this step automatically.

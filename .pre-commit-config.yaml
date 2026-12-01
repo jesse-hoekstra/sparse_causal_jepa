@@ -1,4 +1,3 @@
-# Vendored code is exempt from all gates.
 exclude: ^src/scjepa/third_party/
 
 repos:
@@ -11,9 +10,8 @@ repos:
       - id: check-toml
       - id: check-merge-conflict
       - id: check-added-large-files
-        args: [--maxkb=1000] # papers live in sources/; data/checkpoints are gitignored
+        args: [--maxkb=1000]
 
-  # Keep this rev in sync with the ruff pin in pyproject.toml [project.optional-dependencies].
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.12.3
     hooks:
@@ -21,9 +19,6 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  # Local hook (language: system) so pyright runs in the project venv, where
-  # project dependencies are importable — a mirrored hook env would lack them.
-  # Requires `pip install -e ".[dev]"` in the active environment.
   - repo: local
     hooks:
       - id: pyright

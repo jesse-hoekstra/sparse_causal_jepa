@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import torch
 
+import scjepa
 from scjepa.data.datasets import canonical_fingerprint
 from scjepa.experiments.storage import read_json as native_read_json
 
@@ -66,10 +67,14 @@ def verify_completion(directory: Path, required: set[str] | None = None) -> dict
 
 def source_identity() -> str:
     """Hash all shared and production numerical code, including initialization dependencies."""
-    root = Path(__file__).resolve().parents[2]
-    paths = sorted((*Path(__file__).parent.glob("*.py"), *(root / "src").rglob("*.py")))
+    shared = Path(__file__).resolve().parent
+    package = Path(scjepa.__file__).resolve().parent
+    files = {f"diagnostics/shared/{p.name}": p for p in shared.glob("*.py")}
+    files.update(
+        {f"src/scjepa/{p.relative_to(package).as_posix()}": p for p in package.rglob("*.py")}
+    )
     digest = hashlib.sha256()
-    for path in paths:
-        digest.update(str(path.relative_to(root)).encode())
+    for name, path in sorted(files.items()):
+        digest.update(name.encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()

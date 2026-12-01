@@ -12,6 +12,7 @@ evaluations ``test-seed<s>-<arm>.json`` written by ``train evaluate --split test
 import argparse
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -202,15 +203,32 @@ def kicks(dimer: int) -> list[Tensor]:
     return rows
 
 
+def affine_readout(latent: Tensor, physical: Tensor) -> Callable[[Tensor], Tensor]:
+    """Fit all physical coordinates jointly on calibration rows using least squares."""
+    x, y = latent.double(), physical.double()
+    if x.ndim != 2 or x.shape != y.shape:
+        raise ValueError("Expected aligned latent and physical calibration matrices")
+    xc, yc = x - x.mean(0), y - y.mean(0)
+    weight, _, rank, _ = cast(
+        tuple[Tensor, Tensor, Tensor, Tensor],
+        torch.linalg.lstsq(xc, yc, driver="gelsd"),  # pyright: ignore[reportUnknownMemberType]
+    )
+    if int(rank) != x.shape[1]:
+        raise ValueError("Calibration latents must span the state space")
+    offset = y.mean(0) - x.mean(0) @ weight
+    return lambda z: z.double() @ weight + offset
+
+
 @torch.no_grad()
-def pulse_response(world: Queries) -> dict[str, list[Any]]:
+def pulse_response(
+    world: Queries, decode: Callable[[Tensor], Tensor] | None = None
+) -> dict[str, list[Any]]:
     """Mean physical displacement per bead; rows are medium u/v, columns camera x/y."""
-    control = world.decode(world.rollout({}, None))
-    result = {}
+    readout = world.decode if decode is None else decode
+    control = readout(world.rollout({}, None))
+    result: dict[str, list[Any]] = {}
     for dimer in range(dgp.DIMERS):
-        changes = [
-            (world.decode(world.rollout({}, pulse)) - control).mean(0) for pulse in kicks(dimer)
-        ]
+        changes = [(readout(world.rollout({}, pulse)) - control).mean(0) for pulse in kicks(dimer)]
         response = torch.stack(changes, dim=1)
         for bead in (2 * dimer, 2 * dimer + 1):
             u, v = BEADS[bead]
@@ -333,9 +351,10 @@ def main() -> None:
         :cal_groups, :, : config.frames
     ]
     cal_truth = cal_truth.double().reshape(-1, 8)
-    validation = vdata._load(args.data_dir, args.split)  # pyright: ignore[reportPrivateUsage]
-    ctx = truth_contexts(validation, STARTS, val_groups)
+    split_data = vdata._load(args.data_dir, args.split)  # pyright: ignore[reportPrivateUsage]
+    ctx = truth_contexts(split_data, STARTS, val_groups)
     truth = {
+        "split": args.split,
         "pulse_response": pulse_response(Truth(config.physics, ctx)),
         "contexts": len(ctx["cur"]),
     }
@@ -354,6 +373,8 @@ def main() -> None:
         cal = encode(model, cal_inputs, (0,), cal_groups)["online"].reshape(-1, 8)
         world = Model(model, encode(model, val_inputs, STARTS, val_groups), cal, cal_truth)
         result: dict[str, Any] = {"pulse_response": pulse_response(world)}
+        if args.split == "validation":
+            result["affine_pulse_response"] = pulse_response(world, affine_readout(cal, cal_truth))
         forecast, targets = world.forecast(), world.lat["target"]
         first_window = (
             val_groups * val_inputs.views

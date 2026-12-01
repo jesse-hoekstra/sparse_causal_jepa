@@ -84,9 +84,6 @@ def _setup_device(device: str) -> torch.device:
     return resolve_device(device)
 
 
-# ------------------------------------------------------------------------------- figure data
-
-
 def _ordered(matrix: Tensor, columns: list[int]) -> list[list[float]]:
     """Rows: true coordinates; column k: the learned coordinate assigned to true coordinate k."""
     return cast(list[list[float]], matrix[:, columns].tolist())  # pyright: ignore[reportUnknownMemberType]
@@ -155,9 +152,6 @@ def figure_data(
                 "parameter": learned["parameter"][rows][:, by_parameter].int().tolist(),
             }
     return record
-
-
-# ------------------------------------------------------------------------------------ charts
 
 
 def rotate_beads(z: Tensor, degrees: float) -> Tensor:
@@ -288,8 +282,6 @@ def charts(data_dir: Path, root: Path, device_name: str = "cuda") -> dict[str, A
     return record
 
 
-# ------------------------------------------------------------------------------------ curves
-
 CURVE_KEYS = (
     "mcc", "spearman_mcc", "block_purity_mean", "block_purity_knn_mean", "nmse", "state_shd",
     "action_shd", "parameter_shd", "state_edges", "action_edges", "parameter_edges",
@@ -310,9 +302,6 @@ def curves(root: Path) -> dict[str, Any]:
                     rows.setdefault(int(entry["step"]), {k: entry.get(k) for k in CURVE_KEYS})
             out[f"seed{s}/{arm}"] = [{"step": step, **rows[step]} for step in sorted(rows)]
     return out
-
-
-# --------------------------------------------------------------------------- code invariance
 
 
 def spread(codes: Tensor) -> dict[str, float]:

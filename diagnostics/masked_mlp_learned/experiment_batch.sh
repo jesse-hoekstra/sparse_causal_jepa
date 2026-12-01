@@ -3,7 +3,7 @@
 set -euo pipefail
 CODE_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 PYTHON=${PYTHON:-$CODE_DIR/.venv/bin/python}
-NODE_PREFIX=${NODE_PREFIX:-omi-rapid-}  # worker hostnames are $NODE_PREFIX<host>
+NODE_PREFIX=${NODE_PREFIX:-}
 export PYTHONPATH="$CODE_DIR/src:$CODE_DIR"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 cd "$CODE_DIR"
@@ -29,10 +29,11 @@ run_job() {
 
 if [ "${1:-}" = worker ]; then
   PHASE=$2 BATCH=$3 DATA=$4 SEED=$5
-  ACTIVATION=${6:-relu}
+  ACTIVATION=${6:-gelu}
+  WANDB_MODE=${7:-disabled}
   trap 'status=$?; printf "%s\n" "$status" > "$BATCH/$PHASE-s$SEED.exit"' EXIT
   TRAIN_OPTIONS=(--predictor-activation "$ACTIVATION"
-    --wandb-mode online --wandb-project sparse_causal_jepa --wandb-group "$(basename "$BATCH")")
+    --wandb-mode "${WANDB_MODE:-disabled}" --wandb-project sparse_causal_jepa --wandb-group "$(basename "$BATCH")")
   if [ "$PHASE" = warmup ]; then
     run_job "states-s$SEED" diagnostics.masked_mlp_learned.run train \
       --data-dir "$DATA" --output-dir "$BATCH/states-s$SEED/results" \
@@ -80,7 +81,7 @@ if [ "$#" -ne 9 ]; then
   exit 2
 fi
 BATCH=$1 DATA=$2 SIGMA=$3 TAU_FACTOR=$4
-ACTIVATION=${PREDICTOR_ACTIVATION:-relu}
+ACTIVATION=${PREDICTOR_ACTIVATION:-gelu}
 [[ "$ACTIVATION" = relu || "$ACTIVATION" = gelu ]] || {
   echo "PREDICTOR_ACTIVATION must be relu or gelu" >&2; exit 2;
 }
@@ -101,21 +102,14 @@ printf '%q ' env "PREDICTOR_ACTIVATION=$ACTIVATION" \
 printf '\n' >> "$BATCH/launch-command.sh"
 git rev-parse HEAD > "$BATCH/source-commit.txt"
 cat > "$BATCH/protocol.txt" <<EOF
-Hypothesis: the five-seed state/graph recovery result persists with predictor
-activation=$ACTIVATION, sigma=$SIGMA, and tau=$TAU_FACTOR times the adapted
-seed-zero calibration MSE. Other scientific settings remain fixed.
-Data seed=0; observation seed=1729.
-Seeds=0..4; hosts=${HOSTS[*]}; code=$CODE_DIR; data=$DATA.
-Warm-up=joint12-code100k;16 frozen-state restarts100k;TRAIN-only selection;
-last5000 mean <=.025;12-to-6 shared-covariance projection;adapt50k.
-Acquisition seeds=1000+100*attempt+state_seed, attempt=0..15.
-Matched baseline/full=300k each. No parameter/state labels in training or selection.
-Validation only. Test evaluation is not authorized.
-Assess all fixed endpoints: full-baseline MCC, baseline-dense MCC, block purity,
-exact state/code-aligned parameter graphs, all-six retention R2>=.80, forecast quality.
-Success: export and compare with the retained result. Failure: retain and report
-all endpoints; no automatic retuning, extra restarts, or budget extensions.
-Failed TRAIN admission or software failure stops this batch's workers.
+activation=$ACTIVATION; rotation_scale=$SIGMA; tolerance_factor=$TAU_FACTOR
+data_seed=0; observation_seed=1729; training_seeds=0..4
+hosts=${HOSTS[*]}; code=$CODE_DIR; data=$DATA
+joint_updates=100000; acquisition_runs=16; acquisition_updates=100000
+selection=mean training prediction loss over the final 5000 updates <= 0.025
+acquisition_seed=1000+100*attempt+state_seed
+projection=12-to-6; adaptation_updates=50000; sparse_updates=300000
+evaluation_split=validation
 EOF
 
 on_host() {
@@ -130,8 +124,8 @@ on_host() {
 stop_workers() {
   local host session
   [ -f "$BATCH/sessions.tsv" ] || return 0
-  while read -r host session; do
-    on_host "$host" "tmux kill-session -t '$session'" 2>/dev/null || true
+  while IFS=$'\t' read -r host session; do
+    on_host "$host" "$(printf 'tmux kill-session -t %q' "$session")" 2>/dev/null || true
   done < "$BATCH/sessions.tsv"
 }
 finish() {
@@ -145,19 +139,18 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 
-# Other users may share these hosts. Require at least 6 GiB free before launching.
 for host in "${HOSTS[@]}"; do
   free=$(on_host "$host" \
     'nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits' | head -1)
   [[ "$free" =~ ^[[:space:]]*[0-9]+[[:space:]]*$ ]] && [ "$free" -ge 6144 ] || {
     log "insufficient GPU memory on $host: $free MiB"; exit 2;
   }
-  on_host "$host" "test -x '$PYTHON' && test -r '$CODE_DIR/diagnostics/shared/prepare.py'"
+  on_host "$host" "$(printf 'test -x %q && test -r %q' "$PYTHON" "$CODE_DIR/diagnostics/shared/prepare.py")"
 done
 
 log "preparing sigma=$SIGMA data"
 "$PYTHON" -m diagnostics.shared.prepare --output-dir "$DATA" --rotation-scale "$SIGMA" \
-  --wandb-mode online --wandb-project sparse_causal_jepa --wandb-group "$(basename "$BATCH")" \
+  --wandb-mode "${WANDB_MODE:-disabled}" --wandb-project sparse_causal_jepa --wandb-group "$(basename "$BATCH")" \
   > "$BATCH/data-preparation.log" 2>&1
 
 for PHASE in warmup sparse; do
@@ -178,11 +171,12 @@ for PHASE in warmup sparse; do
     {
       printf '#!/usr/bin/env bash\nexec '
       printf '%q ' bash "$CODE_DIR/diagnostics/masked_mlp_learned/experiment_batch.sh" \
-        worker "$PHASE" "$BATCH" "$DATA" "$seed" "$ACTIVATION"
+        worker "$PHASE" "$BATCH" "$DATA" "$seed" "$ACTIVATION" "${WANDB_MODE:-disabled}"
       printf '> %q 2>&1\n' "$BATCH/$PHASE-s$seed.log"
     } > "$worker"
+    run_command=$(printf 'bash %q' "$worker")
+    on_host "$host" "$(printf 'tmux new-session -d -s %q %q' "$session" "$run_command")"
     printf '%s\t%s\n' "$host" "$session" >> "$BATCH/sessions.tsv"
-    on_host "$host" "tmux new-session -d -s '$session' 'bash $worker'"
     log "started $PHASE seed $seed on $host"
   done
   while true; do

@@ -1,12 +1,5 @@
-# Verification contracts
+# Tests
 
-Run `.venv/bin/python -m pytest`. The masked-MLP tests cover paired
-initialization, deterministic chart equivariance, label exclusion, attached
-two-step gradients, fixed-budget guards, exact resume, source authentication,
-TRAIN-only selection, code projection and paper metrics. DGP tests verify the
-Paley orientation, smooth rotations, analytic Jacobians and separate cache
-labels. Core tests cover the reusable model, loss and training components.
+Install `.[analysis,dev]` from the repository root and run `python -m pytest`. To run one experiment’s tests, pass a file or filter, for example `python -m pytest tests/test_vision_dimer.py` or `python -m pytest -k frozen_code`.
 
-`python scripts/smoke.py` provides a short CPU check of both published model
-paths. Passing software checks is distinct from scientific recovery evidence,
-which is recorded in `results/`.
+The suite covers data generation, training and resumption, calibration and test scoring, graph alignment, and pulse responses. Distributed tests use CPU processes.

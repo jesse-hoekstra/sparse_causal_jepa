@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
-# Final test evaluation of the vision experiment, after all five seeds are trained (run_seed.sh):
-#   1. simulator identity check: the stored validation split is regenerated bit for bit;
-#   2. the test split, generated once from the cohort seed (hash-verified if it already exists);
-#   3. the fifteen fixed-budget endpoints (dense initializer adapt/final.pt; baseline and full
-#      sparse-500k/final.pt; seeds 0-4) scored on test, and their figure data;
-#   4. summaries (test; validation at 500k for reference), chart diagnostic, code invariance and
-#      validation learning curves;
-#   5. the downstream causal queries on the test contexts;
-#   6. the paper's figures, tables and number macros (needs the `analysis` extra).
-# Every probe and alignment is fitted on calibration; the test split is only scored.
-#
-# usage: final_evaluation.sh DATA_DIR OUTPUT_ROOT EVALUATION_DIR
-#   OUTPUT_ROOT holds seed<s>/ from run_seed.sh. Environment: PYTHON, CUDA_VISIBLE_DEVICES.
 set -euo pipefail
+if [ "$#" -ne 3 ]; then
+  echo "usage: $0 DATA_DIR RUNS_DIR EVALUATION_DIR" >&2
+  exit 2
+fi
 DATA=$1 ROOT=$2 OUT=$3
 CODE_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 PYTHON=${PYTHON:-$CODE_DIR/.venv/bin/python}
@@ -66,5 +57,10 @@ log "downstream queries on the test contexts"
   --output-dir "$OUT/paper" > "$OUT/paper.log"
 "$PYTHON" -m $PKG.paper_downstream --downstream "$OUT/downstream" --output-dir "$OUT/paper" \
   >> "$OUT/paper.log"
-(cd "$OUT" && sha256sum ./*.json downstream/*.json > SHA256SUMS)
+log "comparing pulse readouts on validation"
+"$PYTHON" -m $PKG.downstream --data-dir "$DATA" --root "$ROOT" --split validation \
+  --output "$OUT/downstream-validation" > "$OUT/downstream-validation.log" 2>&1
+"$PYTHON" -m $PKG.paper_downstream --downstream "$OUT/downstream-validation" --split validation \
+  --output-dir "$OUT/paper" >> "$OUT/paper.log"
+(cd "$OUT" && sha256sum ./*.json downstream/*.json downstream-validation/*.json > SHA256SUMS)
 log "final evaluation complete"

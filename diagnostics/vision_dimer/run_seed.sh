@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
-# One training seed of the vision experiment on one GPU, with the reported settings:
-#   joint 100k updates (code dimension 8; SIGReg 0.05 on the states; CNN lr 1e-4, rest 1e-3)
-#   -> frozen-encoder cache -> 16 code/predictor acquisitions of 100k updates
-#   (acquisition seeds 1000 + 100 j + seed) -> selection by mean TRAIN prediction loss over
-#   the last 5,000 updates -> projection 8 -> 4 -> adaptation 50k -> tau calibration
-#   -> baseline and full sparse arms at the constant GECO tolerance 2 tau for 300k updates,
-#   continued exactly (model, optimizer, sampler, GECO and RNG states) to 500k by `train fork`.
-# Training never reads physical labels. Stages are resumable: rerunning skips completed stages.
-#
-# usage: run_seed.sh SEED DATA_DIR OUTPUT_ROOT [PARALLEL_ACQUISITIONS]
-#   DATA_DIR from `python -m diagnostics.vision_dimer.data --data-dir DATA_DIR`;
-#   outputs go to OUTPUT_ROOT/seed<SEED>/. Environment: PYTHON, CUDA_VISIBLE_DEVICES,
-#   WANDB_MODE (default disabled), WANDB_GROUP (default vision-dimer), WANDB_ENTITY.
 set -euo pipefail
+if [[ $# -lt 3 || $# -gt 4 || ! ${1:-} =~ ^[0-9]+$ || ! ${4:-8} =~ ^([1-9]|1[0-6])$ ]]; then
+  echo "usage: $0 SEED DATA_DIR OUTPUT_ROOT [PARALLEL_ACQUISITIONS=1..16]" >&2
+  exit 2
+fi
 SEED=$1 DATA=$2 ROOT=$3 WAVE=${4:-8}
 CODE_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 PYTHON=${PYTHON:-$CODE_DIR/.venv/bin/python}

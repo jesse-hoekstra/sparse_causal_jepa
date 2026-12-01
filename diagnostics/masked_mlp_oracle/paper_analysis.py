@@ -13,7 +13,7 @@ comparison. When adaptation is present, that six-code endpoint initializes both 
 Outputs: box plots of MCC and block purity per arm with chance references, MCC
 learning curves, edge-recovery frequencies of the learned graphs, matched
 correlation matrices, forecast-quality panels, the GECO multiplier, LaTeX tables,
-a per-run CSV, a JSON summary and a README with draft captions.
+a per-run CSV, a JSON summary and figure captions.
 """
 
 import argparse
@@ -1648,14 +1648,13 @@ def analyse_test(
         "`response_per_parameter.csv` preserve the plotted values and uncertainty.",
         "- Model whiskers use 1.5 IQR; every seed remains visible. Rotation-reference bars "
         "show the middle 90%, not bounds on possible outcomes.",
-        "- [Full test report and protocol](../README.md). All artifacts remain private.",
     ]
     (output / "README.md").write_text("\n".join(lines) + "\n")
     return result
 
 
 def write_readme(result: dict[str, Any], output: Path) -> None:
-    """README with the headline numbers and draft figure captions."""
+    """Write the validation metrics and figure descriptions."""
     summary, tests, chance = result["summary"], result["paired"], result["chance"]
     n = len(result["seeds"])
     mcc = {arm: summary[arm]["state_mcc"] for arm in ARMS}
@@ -1698,7 +1697,7 @@ every seed is plotted, including those outside the whiskers.
 Full - baseline MCC: {fb["mean"]:+.3f} (s.d. {fb["sd"]:.3f}), positive in
 {fb["positive"]:.0f}/{fb["n"]:.0f} seeds, exact one-sided sign-flip p = {fb["p_one_sided"]:.3f}.
 
-## Files and draft captions
+## Figures and tables
 
 - `fig_mcc_box` — State MCC per model; boxes over seeds, dots are seeds, grey lines
   join the same seed across models. Whiskers use the 1.5 IQR rule. Reference bars show

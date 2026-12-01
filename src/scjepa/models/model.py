@@ -149,8 +149,6 @@ class SCJEPA(nn.Module):
     def update_target(self) -> None:
         """Apply parameter EMA and copy every buffer after an accepted optimizer step.
 
-        Retains the audited EMA policy of the previous implementation: floating
-        and nonfloating buffers are copied exactly, never exponentially averaged.
         The trainer calls this once per successful optimizer update, excluding
         gradient-accumulation microsteps and nonfinite/skipped updates.
         """
