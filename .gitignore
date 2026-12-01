@@ -9,6 +9,7 @@
 /sources/
 /docs/
 /raw/
+/ICML_review/
 /.scratch/
 /.agents/
 /wiki/
@@ -47,6 +48,3 @@ htmlcov/
 .idea/
 .vscode/
 *.swp
-
-/ICML_review/outputs/
-/ICML_review/review/
