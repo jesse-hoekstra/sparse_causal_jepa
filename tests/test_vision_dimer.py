@@ -709,6 +709,14 @@ def test_downstream_truth_reproduces_the_simulator_and_holds_stay_within_a_dimer
     truth = downstream.Truth(PHYSICS, contexts)
     free = truth.rollout({}, None)
     assert torch.equal(free, states[:, :, downstream.T + 2].flatten(0, 1))
+    responses = downstream.pulse_response(truth)
+    for dimer, names in enumerate((("1a", "1b"), ("2a", "2b"))):
+        for axis, pulse in enumerate(downstream.kicks(dimer)):
+            displacement = (truth.rollout({}, pulse) - free).mean(0)
+            for slot, name in enumerate(names):
+                bead = 2 * dimer + slot
+                measured = torch.tensor(responses[name], dtype=displacement.dtype)[:, axis]
+                torch.testing.assert_close(measured, displacement[2 * bead : 2 * bead + 2])
     held = truth.rollout(truth.hold_value(0, 0.3), None)  # hold u1a at 0.3
     assert bool((held[:, 0] == 0.3).all())
     assert torch.allclose(held[:, 4:], free[:, 4:], atol=1e-12)  # dimer 2 is untouched

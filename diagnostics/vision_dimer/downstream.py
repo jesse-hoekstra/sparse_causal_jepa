@@ -1,15 +1,7 @@
-"""Downstream causal inference: virtual tweezer experiments on trained vision models.
+"""Paired electric-pulse interventions on the frozen vision models.
 
-Q1 (tweezer): hold one true coordinate at ``a`` from the last context frame ``t`` on, re-imposed
-after every step, and read every coordinate at ``t + 2``; the effect is the least-squares slope
-of the outcome in ``a`` (an average causal effect per unit of the hold). Q2 (pulse with the
-partner held): hold one bead at rest where it is and kick its dimer's field once at ``t``; read
-the partner bead's displacement at ``t + 2`` per unit kick, with and without the hold.
-
-A model is queried with exactly what identification leaves open: on the calibration split each
-true coordinate is matched to one latent (the evaluation's Spearman assignment) and isotonic
-maps convert between the two in both directions. The truth is the simulator applied to the
-same contexts with the same holds and kicks. Only latent states are intervened on.
+The CLI adds one unit to one electric-field component at the first forecast step.
+Both beads evolve freely in both rollouts. Physical readouts use calibration systems.
 
 usage: python -m diagnostics.vision_dimer.downstream --data-dir DATA --root RUNS --split test
        --stored-dir EVALUATIONS --output OUT
@@ -210,6 +202,22 @@ def kicks(dimer: int) -> list[Tensor]:
     return rows
 
 
+@torch.no_grad()
+def pulse_response(world: Queries) -> dict[str, list[Any]]:
+    """Mean physical displacement per bead; rows are medium u/v, columns camera x/y."""
+    control = world.decode(world.rollout({}, None))
+    result = {}
+    for dimer in range(dgp.DIMERS):
+        changes = [
+            (world.decode(world.rollout({}, pulse)) - control).mean(0) for pulse in kicks(dimer)
+        ]
+        response = torch.stack(changes, dim=1)
+        for bead in (2 * dimer, 2 * dimer + 1):
+            u, v = BEADS[bead]
+            result[NAMES[u][1:]] = as_list(response[[u, v]])
+    return result
+
+
 def experiments(world: Queries, grids: list[Tensor]) -> dict[str, Any]:
     """Q1 for every held coordinate and Q2 for every held bead."""
     q1: dict[str, Any] = {}
@@ -327,19 +335,12 @@ def main() -> None:
     cal_truth = cal_truth.double().reshape(-1, 8)
     validation = vdata._load(args.data_dir, args.split)  # pyright: ignore[reportPrivateUsage]
     ctx = truth_contexts(validation, STARTS, val_groups)
-    grids = [
-        torch.quantile(cal_truth[:, j], torch.tensor(QUANTILES, dtype=torch.float64))
-        for j in range(8)
-    ]
-
-    if not (output / "truth.json").exists():
-        truth = experiments(Truth(config.physics, ctx), grids)
-        truth["observational_slopes"] = as_list(
-            torch.cov(cal_truth.T) / cal_truth.var(0)[None, :]
-        )  # [i][j]: i on j
-        truth["contexts"] = len(ctx["cur"])
-        (output / "truth.json").write_text(json.dumps(truth, indent=1) + "\n")
-        print("truth written", flush=True)
+    truth = {
+        "pulse_response": pulse_response(Truth(config.physics, ctx)),
+        "contexts": len(ctx["cur"]),
+    }
+    (output / "truth.json").write_text(json.dumps(truth, indent=1) + "\n")
+    print("truth written", flush=True)
 
     for run in args.runs:
         seed, arm = run.split("/")
@@ -352,7 +353,7 @@ def main() -> None:
         model.eval()
         cal = encode(model, cal_inputs, (0,), cal_groups)["online"].reshape(-1, 8)
         world = Model(model, encode(model, val_inputs, STARTS, val_groups), cal, cal_truth)
-        result = experiments(world, grids)
+        result: dict[str, Any] = {"pulse_response": pulse_response(world)}
         forecast, targets = world.forecast(), world.lat["target"]
         first_window = (
             val_groups * val_inputs.views

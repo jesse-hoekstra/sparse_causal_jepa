@@ -20,8 +20,8 @@ interventional questions of the trained models.
 | `evaluate.py` | Pearson and Spearman MCC, block purity, state and parameter retention, graph SHD, code shuffling |
 | `summarize.py` | Per-run criteria, arm means, paired sign-flip contrasts, random-rotation references |
 | `analysis.py` | Figure data, chart diagnostic, code invariance (both experiments), learning curves |
-| `downstream.py` | Virtual tweezer queries on trained models: hold a coordinate (Q1), kick a dimer with one bead held (Q2) |
-| `paper_figures.py`, `paper_downstream.py` | The paper's figures, LaTeX tables and number macros |
+| `downstream.py` | Paired unit electric pulses on a dimer with all beads free; response matrices indexed by measured bead |
+| `paper_figures.py`, `paper_downstream.py` | Vision figures and tables, and the test electric-pulse error summary |
 | `verify_assumptions.py` | Float64 numerical checks of the theory's assumptions for this DGP |
 | `run_seed.sh`, `final_evaluation.sh` | The reported pipeline, with every argument written out |
 
