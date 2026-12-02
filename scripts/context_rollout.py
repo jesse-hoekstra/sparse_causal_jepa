@@ -180,7 +180,8 @@ def main() -> None:
     cli.add_argument("--device", default="cuda")
     args = cli.parse_args()
     torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
+    # The published RGB test forecasts used cuDNN TF32 convolutions.
+    torch.backends.cudnn.allow_tf32 = args.dataset == "rgb"
     evaluate(args.artifacts, args.dataset, torch.device(args.device), args.output)
 
 
