@@ -26,5 +26,6 @@ Both experiments generate their own data. The reported training schedules use CU
 
 - [Synthetic dynamics](diagnostics/masked_mlp_learned/README.md) — train on nonlinear observations, compare the three models, and run the frozen pair-mixed parameter control.
 - [RGB dimers](diagnostics/vision_dimer/README.md) — train on bead videos, measure state and parameter recovery, and evaluate the predicted response to an electric pulse.
+- [Post-hoc DSReg](diagnostics/dsreg/README.md) — compare physical and observation-aligned coordinates using frozen encoders from both experiments.
 
 The models, objectives, and training utilities live in [src/scjepa](src/scjepa). Weights & Biases logging is optional and requires the `logging` extra. The vendored SIGReg implementation carries non-commercial terms. See the [third-party notices](src/scjepa/third_party/README.md).
